@@ -1,0 +1,38 @@
+name: Deploy to GKE
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Authenticate to GCP
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+
+      - name: Set up gcloud
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Build image
+        run: |
+          docker build --platform=linux/amd64 -t my-go-app .
+
+      - name: Tag image
+        run: |
+          docker tag my-go-app asia-south1-docker.pkg.dev/development-382019/my-repo/my-go-app:${{ github.sha }}
+
+      - name: Push image
+        run: |
+          docker push asia-south1-docker.pkg.dev/development-382019/my-repo/my-go-app:${{ github.sha }}
+
+      - name: Deploy to GKE
+        run: |
+          kubectl set image deployment/my-go-app app=asia-south1-docker.pkg.dev/development-382019/my-repo/my-go-app:${{ github.sha }}
